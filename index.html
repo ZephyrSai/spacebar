@@ -488,6 +488,10 @@ const TUTORIAL = {
       body: () => IS_TOUCH
         ? 'Landing cleanly builds combo, fever, and shield chances. If route forks appear, tap the visible left or right ring directly. Use Pause or Retry at the bottom any time.'
         : 'Clean catches build combo, fever, and shield chances. Use Left/Right or A/D to choose the left or right fork, Esc to pause, and R for an instant restart.'
+    },
+    {
+      title:'Tune graphics if needed.',
+      body: () => 'Graphics default to High on every device, including mobile. If the game feels slow or choppy, use the menu graphics buttons and drop to Medium, Low, or Minimal.'
     }
   ]
 };
@@ -2683,10 +2687,10 @@ const Music = (() => {
     compressor.ratio.value = 2.2;
     compressor.attack.value = .01;
     compressor.release.value = .18;
-    music.gain.value = .48;
-    fx.gain.value = .72;
+    music.gain.value = .62;
+    fx.gain.value = .9;
     padBus.gain.value = .0001;
-    master.gain.value = .9;
+    master.gain.value = 1.08;
     music.connect(filter);
     padBus.connect(padFilter);
     filter.connect(compressor);
