@@ -127,6 +127,7 @@ canvas{display:block;position:fixed;inset:0}
       <div class="pill" id="shield-pill">Shield Offline</div>
       <div class="pill" id="fever-pill">Fever Calm</div>
       <div class="pill" id="route-pill">No Route Fork</div>
+      <div class="pill" id="life-pill">Lives 2</div>
       <div class="pill" id="mode-pill">Mode Medium ×1.25</div>
     </div>
   </div>
@@ -266,9 +267,9 @@ function persist() {
 applyGraphicsSetting(save.graphics);
 
 const MODE_CONFIG = {
-  easy: { label:'Easy', pointer:88, scoreMult:0.9, catchBuffer:14, catchArc:1.08, cloudAlpha:.16, orbitSpeed:.74 },
-  medium: { label:'Medium', pointer:56, scoreMult:1.25, catchBuffer:5, catchArc:.38, cloudAlpha:.08, orbitSpeed:.92 },
-  hard: { label:'Hard', pointer:22, scoreMult:1.7, catchBuffer:0, catchArc:0, cloudAlpha:0, orbitSpeed:1.01 }
+  easy: { label:'Easy', pointer:88, scoreMult:0.9, catchBuffer:14, catchArc:1.08, cloudAlpha:.16, orbitSpeed:.74, lives:4 },
+  medium: { label:'Medium', pointer:56, scoreMult:1.25, catchBuffer:5, catchArc:.38, cloudAlpha:.08, orbitSpeed:.92, lives:2 },
+  hard: { label:'Hard', pointer:22, scoreMult:1.7, catchBuffer:0, catchArc:0, cloudAlpha:0, orbitSpeed:1.01, lives:1 }
 };
 function currentMode() {
   return MODE_CONFIG[save.launchMode] || MODE_CONFIG.medium;
@@ -357,6 +358,7 @@ const RUN = {
   forkModulo: 6,
   variant: 'drift',
   jumps: 0,
+  lives: 2,
   encounter: null,
   encounterPlan: null,
   encounterBlocks: {},
@@ -507,6 +509,8 @@ const HUD_CACHE = {
   feverOn:null,
   routeText:'',
   routeOn:null,
+  lifeText:'',
+  lifeOn:null,
   modeText:'',
   hintOn:null
 };
@@ -514,6 +518,7 @@ const STATUS_EL = {
   shield: document.getElementById('shield-pill'),
   fever: document.getElementById('fever-pill'),
   route: document.getElementById('route-pill'),
+  life: document.getElementById('life-pill'),
   mode: document.getElementById('mode-pill'),
   routeHint: document.getElementById('route-hint')
 };
@@ -527,6 +532,8 @@ function updateStatusHUD(force = false) {
   const feverOn = RUN.feverTimer > 0;
   const routeText = routeChoice ? `Route ${selectedRouteLabel()} Locked` : 'No Route Fork';
   const routeOn = !!routeChoice;
+  const lifeText = `Lives ${RUN.lives}`;
+  const lifeOn = RUN.lives > 1;
   const modeText = `Mode ${cfg.label} ×${cfg.scoreMult}`;
   const hintOn = !!routeChoice && GS === 'play' && !PL.fly;
   if (force || HUD_CACHE.shieldText !== shieldText) {
@@ -552,6 +559,14 @@ function updateStatusHUD(force = false) {
   if (force || HUD_CACHE.routeOn !== routeOn) {
     HUD_CACHE.routeOn = routeOn;
     STATUS_EL.route.classList.toggle('live', routeOn);
+  }
+  if (force || HUD_CACHE.lifeText !== lifeText) {
+    HUD_CACHE.lifeText = lifeText;
+    STATUS_EL.life.textContent = lifeText;
+  }
+  if (force || HUD_CACHE.lifeOn !== lifeOn) {
+    HUD_CACHE.lifeOn = lifeOn;
+    STATUS_EL.life.classList.toggle('live', lifeOn);
   }
   if (force || HUD_CACHE.modeText !== modeText) {
     HUD_CACHE.modeText = modeText;
@@ -2383,6 +2398,12 @@ function doCapture(nxt, quality, hitAngle) {
   const shouldTeachEncounter = RUN.encounterPlan && RUN.jumps === RUN.encounterPlan.firstEncounter;
   if (!shouldTeachEncounter) maybeSpawnRouteFork();
   if (!routeChoice) maybeSpawnEncounter();
+  if (shouldTeachEncounter && !RUN.encounter && !routeChoice) {
+    for (let i = 0; i < 6 && !RUN.encounter; i++) {
+      pool[pidx + 1] = genNode(pool[pidx], score + 1 + i * .15, pool[pidx]._tDir);
+      maybeSpawnEncounter();
+    }
+  }
   updateStatusHUD();
   Music.onCapture({ kind:nxt.kind, combo, perfect:quality.perfect, fever:RUN.feverTimer > 0 });
   clearTimeout(unlockTimeout);
@@ -2396,6 +2417,23 @@ function doFail(reason = 'miss', opts = {}) {
   if (GS !== 'play') return;
   if (!opts.bypassShield && PLAYER.shield) {
     consumeShield(reason);
+    return;
+  }
+  if (!opts.bypassLife && RUN.lives > 1) {
+    RUN.lives--;
+    clearEncounter();
+    routeChoice = null;
+    combo = 0;
+    comboTimer = 0;
+    comboLossFlash = .2;
+    orbTimer = 0;
+    shake = .22;
+    PL.fly = false;
+    snapToOrbit(pool[pidx]);
+    addRing(PL.x, PL.y, PL.r * 1.35, '#ffd86e', 3, 4.2, .026);
+    addFloat(PL.x, PL.y - PL.r - 18, `LIFE LOST · ${RUN.lives} LEFT`, '#ffd86e', 15);
+    Music.onFail(reason);
+    updateStatusHUD();
     return;
   }
   clearEncounter();
@@ -2949,6 +2987,7 @@ function startGame() {
   RUN.bossChainLeft = 0;
   RUN.bossChainTotal = 0;
   RUN.jumps = 0;
+  RUN.lives = currentMode().lives;
   RUN.encounter = null;
   RUN.encounterPlan = makeEncounterPlan();
   RUN.encounterBlocks = {};
